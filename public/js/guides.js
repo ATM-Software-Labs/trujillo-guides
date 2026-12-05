@@ -3,6 +3,7 @@
   window.__atmGuidesLoaded = true;
 
   var isMutating = false;
+  var __rtObserverInstalled = false; // evita crear el MutationObserver de tiempo de lectura más de una vez
   var TABLE_WRAP = 'overflow-x-auto my-6 border border-neutral-800 rounded-lg bg-neutral-950/40 table-wrap';
   var ATTACH_EXT = /^(pdf|docx|doc|xlsx|xls|csv|zip)$/i;
   var SKIP_TICKER = { PRE: 1, CODE: 1, A: 1, SCRIPT: 1, TEXTAREA: 1, SVG: 1 };
@@ -656,10 +657,12 @@
     var cleanSrc = stripDuplicateHeading(src, postTitle);
     var html = marked.parse(preprocess(cleanSrc));
     var target = document.getElementById('guide-body') || $('[data-markdown]') || root;
+    if (target.getAttribute && target.getAttribute('data-rendered') === '1') return;
     if (target.getAttribute && target.getAttribute('data-markdown') !== null) {
       target.removeAttribute('data-markdown');
     }
     target.innerHTML = html;
+    target.setAttribute('data-rendered', '1');
     var firstH = target.querySelector('h1:first-child, h2:first-child');
     if (firstH && postTitle) {
       function norm(s) { return String(s || '').toLowerCase().replace(/[$#*_\(\)\[\]:!¡?¿`'"]/g, '').replace(/\s+/g, ' ').trim(); }
@@ -1101,7 +1104,8 @@
       badge.innerHTML = '<svg class="tool-ic" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>' + mins + ' min de lectura</span>';
       // El cuerpo de la guía se pinta después; recalcular cuando cambie (antes salía siempre «1 min»)
       var bodyEl = document.getElementById('guide-body');
-      if (bodyEl && window.MutationObserver) {
+      if (bodyEl && window.MutationObserver && !__rtObserverInstalled) {
+        __rtObserverInstalled = true;
         new MutationObserver(function () {
           var w = (bodyEl.textContent || '').trim().split(/\s+/).filter(Boolean).length;
           var label = badge.querySelector('span');

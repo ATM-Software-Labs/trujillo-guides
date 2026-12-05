@@ -224,37 +224,8 @@
         var mdEl = document.getElementById('guide-markdown');
         if (mdEl) mdEl.textContent = rawContent;
 
-        var bodyEl = document.getElementById('guide-body');
-        if (bodyEl && rawContent) {
-          if (window.marked && typeof window.marked.parse === 'function') {
-            bodyEl.innerHTML = window.marked.parse(rawContent);
-
-            // Remove duplicate first H1/H2 if identical to title
-            var firstH = bodyEl.querySelector('h1:first-child, h2:first-child');
-            if (firstH && postTitle) {
-              var nF = firstH.textContent.toLowerCase().replace(/[$#*_\(\)\[\]:!¡?¿`'"]/g, '').replace(/\s+/g, ' ').trim();
-              var nT = postTitle.toLowerCase().replace(/[$#*_\(\)\[\]:!¡?¿`'"]/g, '').replace(/\s+/g, ' ').trim();
-              if (nF === nT || nT.indexOf(nF) !== -1 || nF.indexOf(nT) !== -1) {
-                firstH.remove();
-              }
-            }
-
-            if (typeof window.enhanceTickers === 'function') {
-              window.enhanceTickers(bodyEl);
-            } else if (typeof window.linkifyTickers === 'function') {
-              window.linkifyTickers(bodyEl);
-            }
-
-            if (typeof window.initSotpCalculator === 'function') {
-              window.initSotpCalculator(bodyEl);
-            } else if (typeof window.initBrkCalculator === 'function') {
-              window.initBrkCalculator(bodyEl);
-            }
-          } else {
-            bodyEl.textContent = rawContent;
-          }
-        }
-
+        // Render del Markdown delegado a boot()/renderMarkdown() (atmRerenderGuide) una sola vez.
+        // Evita doble parseo y re-renderizado que dispara bucles de MutationObserver.
         if (typeof window.atmRerenderGuide === 'function') {
           window.atmRerenderGuide();
         }
