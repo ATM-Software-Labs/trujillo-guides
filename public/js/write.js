@@ -1054,10 +1054,46 @@
       }
     } catch (e) {}
 
-    status(t('published') || 'Publicado con éxito', true);
-    setTimeout(function () {
-      window.location.href = '/g.html?id=' + encodeURIComponent(newGuide.id);
-    }, 400);
+    // Publicación real: guardar en el servidor para que sea visible sin sesión.
+    // (localStorage solo es una copia local del autor; no la ve nadie más.)
+    var failMsg = {
+      auth: 'Tu sesión ha caducado. Inicia sesión de nuevo y vuelve a publicar.',
+      forbidden: 'No tienes permiso para publicar en este identificador.',
+      too_large: 'La publicación es demasiado grande.',
+      bad_slug: 'El identificador (slug) no es válido.',
+      storage: 'Error de almacenamiento en el servidor.'
+    };
+    status(t('publishing') || 'Publicando…');
+    fetch('/api/guides/publish', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: newGuide.id,
+        title: newGuide.title,
+        summary: newGuide.summary,
+        content: newGuide.content,
+        kind: newGuide.kind,
+        pinned: newGuide.pinned,
+        references: newGuide.references,
+        authorName: newGuide.authorName,
+        date: newGuide.date,
+        readTime: newGuide.readTime
+      })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j && j.ok, j: j || {} }; });
+    }).then(function (res) {
+      if (!res.ok) {
+        status('Guardada solo en este navegador: NO es pública. ' + (failMsg[res.j.error] || 'Error al publicar.'), false);
+        return;
+      }
+      status(t('published') || 'Publicado con éxito', true);
+      setTimeout(function () {
+        window.location.href = '/g.html?id=' + encodeURIComponent(newGuide.id);
+      }, 400);
+    }).catch(function () {
+      status('Guardada solo en este navegador: NO es pública. Sin conexión con el servidor.', false);
+    });
   }
 
   function doPublish() {
@@ -1142,6 +1178,19 @@
       localStorage.setItem('atm_local_guides', JSON.stringify(localGuides));
       localStorage.removeItem('atm_write_draft');
     } catch (err) {}
+    // Despublicar también en el servidor; si no, seguiría siendo pública.
+    var delSlug = slugFromQuery();
+    var delOk = true;
+    if (delSlug) {
+      try {
+        var dr = await fetch('/api/guides/publish?slug=' + encodeURIComponent(delSlug), { method: 'DELETE', credentials: 'same-origin' });
+        if (!dr.ok) delOk = false;
+      } catch (err) { delOk = false; }
+    }
+    if (!delOk) {
+      status('Eliminada en este navegador, pero no se pudo despublicar del servidor. Reinténtalo.', false);
+      return;
+    }
     status('Eliminado con éxito', true);
     setTimeout(function () {
       location.href = '/';
