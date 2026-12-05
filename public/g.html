@@ -313,21 +313,31 @@
               applyGuide(found);
               return;
             }
-            // If not in static catalog, look in local user published guides
-            try {
-              var localList = JSON.parse(localStorage.getItem('atm_guides_data') || localStorage.getItem('atm_custom_guides') || localStorage.getItem('atm_local_guides') || '[]');
-              if (Array.isArray(localList)) {
-                var foundLocal = localList.find(function (g) {
-                  var s = String(g.slug || g.id || '').toLowerCase().trim();
-                  return s === currentSlug || ALIASES[s] === currentSlug;
-                });
-                if (foundLocal) {
-                  applyGuide(foundLocal);
+            // Not in the static catalog: ask the server for a published guide (works without a session).
+            // Only after that fall back to this browser's local copy (author's own device).
+            return fetch('/api/guides/public?slug=' + encodeURIComponent(currentSlug), { headers: { 'Accept': 'application/json' } })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .catch(function () { return null; })
+              .then(function (j) {
+                if (j && j.guide) {
+                  applyGuide(j.guide);
                   return;
                 }
-              }
-            } catch (e) {}
-            applyGuide(null);
+                try {
+                  var localList = JSON.parse(localStorage.getItem('atm_guides_data') || localStorage.getItem('atm_custom_guides') || localStorage.getItem('atm_local_guides') || '[]');
+                  if (Array.isArray(localList)) {
+                    var foundLocal = localList.find(function (g) {
+                      var s = String(g.slug || g.id || '').toLowerCase().trim();
+                      return s === currentSlug || ALIASES[s] === currentSlug;
+                    });
+                    if (foundLocal) {
+                      applyGuide(foundLocal);
+                      return;
+                    }
+                  }
+                } catch (e) {}
+                applyGuide(null);
+              });
           })
           .catch(function () {
             // Offline fallback
