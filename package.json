@@ -11,7 +11,7 @@
   "author": "Alberto Trujillo Mingorance",
   "license": "MIT",
   "dependencies": {
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^9.1.0",
